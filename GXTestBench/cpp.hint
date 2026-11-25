@@ -1,0 +1,11 @@
+// Hint files help the Visual Studio IDE interpret Visual C++ identifiers
+// such as names of functions and macros.
+// For more information see https://go.microsoft.com/fwlink/?linkid=865984#define PS(NAME) CI(Pipeline##NAME##State)
+#define END(T) };} template <> constexpr VKPP_TYPENAME(T) initializer< VKPP_TYPENAME(T) >() { return static_cast<VKPP_TYPENAME(T)>(initializer< VK_TYPENAME_VK(T) >()); };
+#define DEFAULT(T) template <> constexpr VK_TYPENAME_VK(T) initializer< VK_TYPENAME_VK(T) >() { return VK_TYPENAME_VK(T){ .sType = static_cast<VkStructureType>(VKPP_TYPENAME(T)::structureType),
+#define CI(NAME) CONCAT(NAME, CreateInfo)
+#define PS(NAME) CI(Pipeline##NAME##State)
+#define VK_FALSE
+#define VK_NULL_HANDLE
+#define VK_NULL_HANDLE ((void*)0)
+#define DEFAULT_NO_STYPE(T) template <> constexpr VKPP_TYPENAME(T) initializer< VKPP_TYPENAME(T) >() { return static_cast<VKPP_TYPENAME(T)>(initializer< VK_TYPENAME_VK(T) >()); }; template <> constexpr VK_TYPENAME_VK(T) initializer< VK_TYPENAME_VK(T) >() { return VK_TYPENAME_VK(T){
