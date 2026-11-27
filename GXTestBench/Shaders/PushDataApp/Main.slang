@@ -17,22 +17,30 @@ float3 HueShiftFast(float3 color, float shift)
     );
 }
 
-float2[] vertexPositions = {
-    float2(-1.0,  1.0),
-    float2( 1.0,  1.0),
-    float2( 1.0, -1.0),
-    float2(-1.0, -1.0)
-};
 
-uint[] indices = {
-    0, 1, 2,
-    0, 2, 3
+struct Push {
+    float time;
+    Sampler2D.Handle tex;
 };
+[[vk::push_constant]] Push pc;
 
 [shader("vertex")]
-VertexOutput main(in uint vID : SV_VertexID, uniform float time)
+VertexOutput main(in uint vID : SV_VertexID)
 {
 
+    static const float2[] vertexPositions = {
+        float2(-1.0, 1.0),
+        float2(1.0, 1.0),
+        float2(1.0, -1.0),
+        float2(-1.0, -1.0)
+    };
+
+    static const uint[] indices = {
+        0, 3, 2,
+        0, 2, 1
+    };
+
+    float time = pc.time;
 	float angle = time + vID * (6.28318530718 / 4.0);
     float radius = 1.0;
     
@@ -42,7 +50,7 @@ VertexOutput main(in uint vID : SV_VertexID, uniform float time)
         float2(cos(angle), -sin(angle)),
         float2(sin(angle), cos(angle))
     );
-    pos = mul(rotation, pos);
+    // pos = mul(rotation, pos);
 
 	float x = pos.x * (9.0/16.0);
 	float y = pos.y;
@@ -51,13 +59,13 @@ VertexOutput main(in uint vID : SV_VertexID, uniform float time)
 	VertexOutput output;
     output.position = float4(x, y, 0.5, 1.0);
     output.color = HueShiftFast(float3(1.0, 0.0, 0.0), time + vID * (6.28318530718 / 4.0));// float3((vID % 3) / 2.0, ((vID + 1) % 3) / 2.0, ((vID + 2) % 3) / 2.0);
-    output.uv = vertexPositions[idx] * 0.5 + 0.5;   
+    output.uv = vertexPositions[idx].xy;   
 	
 	return output;
 }
 
 [shader("pixel")]
-float4 main(in VertexOutput input, uniform float time, uniform Sampler2D.Handle tex) : SV_TARGET<0>
+float4 main(in VertexOutput input) : SV_TARGET<0>
 {
-	return tex.Sample(input.uv);
+	return pc.tex.Sample(input.uv);
 }

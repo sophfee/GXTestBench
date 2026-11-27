@@ -42,6 +42,9 @@ namespace GX
 		vk::DeviceAddress sampleHeapAddress;
 		void *sampleHeap;
 
+		vk::UniqueBuffer stagingBuffer;
+		vma::UniqueAllocation stagingBufferAllocation;
+
 		vk::UniqueShaderModule vertexShaderModule, fragmentShaderModule;
 		vk::UniquePipeline pipeline;
 	};

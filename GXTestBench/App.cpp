@@ -209,8 +209,12 @@ void App::InitDevice()
 		.setDescriptorBindingStorageBufferUpdateAfterBind(true)
 		.setDescriptorBindingUniformBufferUpdateAfterBind(true);
 
-	vk::PhysicalDeviceDescriptorHeapFeaturesEXT descriptorHeapFeatures = vk::PhysicalDeviceDescriptorHeapFeaturesEXT()
+	vk::PhysicalDeviceShaderUntypedPointersFeaturesKHR shaderUntypedPointers = vk::PhysicalDeviceShaderUntypedPointersFeaturesKHR()
 		.setPNext(nullptr)
+		.setShaderUntypedPointers(true);
+
+	vk::PhysicalDeviceDescriptorHeapFeaturesEXT descriptorHeapFeatures = vk::PhysicalDeviceDescriptorHeapFeaturesEXT()
+		.setPNext(&shaderUntypedPointers)
 		.setDescriptorHeap(true);
 
 	features11 = features11.setPNext(&descriptorHeapFeatures);
@@ -622,11 +626,11 @@ bool App::DrawFrame(u32 frameIndex, u32 queueIndex)
 	vk::RenderingAttachmentInfo colorAttachmentInfo = vk::RenderingAttachmentInfo()
 		.setImageView(*swapchainImageViews[imageIndex])
 		.setImageLayout(vk::ImageLayout::eColorAttachmentOptimal)
-		.setLoadOp(vk::AttachmentLoadOp::eLoad)
-		.setStoreOp(vk::AttachmentStoreOp::eStore);
-		/*.setClearValue(vk::ClearValue()
+		.setLoadOp(vk::AttachmentLoadOp::eClear)
+		.setStoreOp(vk::AttachmentStoreOp::eStore)
+		.setClearValue(vk::ClearValue()
 			.setColor(vk::ClearColorValue()
-				.setFloat32({ 0.0f, 0.0f, 0.0f, 1.0f })));*/
+				.setFloat32({ 0.0f, 0.0f, 0.0f, 1.0f })));
 
 	vk::RenderingInfo renderingInfo = vk::RenderingInfo()
 		.setRenderArea(swapchainScissor)

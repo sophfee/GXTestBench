@@ -6,22 +6,20 @@
 
 using namespace GX;
 
-Environment::Environment(App *bench) : lastUpdate(std::chrono::duration<f64>(0.0)), bench(bench)
+Environment::Environment(App *app_) : lastUpdate(std::chrono::duration<f64>(0.0)), app(app_)
 {
-	bench->env = this;
+	app_->env = this;
 
-	assert(bench != nullptr && "App pointer is null, if App is a scoped stack pointer, it must not go out of scope."
+	assert(app_ != nullptr && "App pointer is null, if App is a scoped stack pointer, it must not go out of scope."
 		"If not allocated on the stack, the pointer to the App must not be deleted."
 		"Environment takes on ownership of all pointers supplied to it");
-	
-	this->bench = bench;
 	
 	Init();
 }
 
 Environment::~Environment()
 {
-	delete bench;
+	delete app;
 	session->release();
 	globalSession->release();
 }
@@ -32,7 +30,7 @@ void Environment::Init()
 	InitSlang();
 
 	AssertApp();
-	bench->Init();
+	app->Init();
 }
 
 void Environment::InitSlang()
@@ -48,17 +46,29 @@ void Environment::InitSlang()
 		{
 			{
 				slang::CompilerOptionName::DebugInformation,
-				slang::CompilerOptionValue{.intValue0 = 1 }
+				slang::CompilerOptionValue{.kind = slang::CompilerOptionValueKind::Int, .intValue0 = 1 }
 			},
 			{
-				slang::CompilerOptionName::Capability,
-				slang::CompilerOptionValue{.stringValue0 = "spvDescriptorHeapEXT"}
-			}
+				.name = slang::CompilerOptionName::Capability,
+				.value = slang::CompilerOptionValue{
+					.kind=slang::CompilerOptionValueKind::Int,
+					.intValue0 = globalSession->findCapability("spvDescriptorHeapEXT"),
+				}
+			}/*,
+			{
+				.name = slang::CompilerOptionName::Capability,
+				.value = slang::CompilerOptionValue{
+					.kind = slang::CompilerOptionValueKind::String,
+					.intValue0 = globalSession->findCapability("SPV_KHR_untyped_pointers"),
+					.stringValue0 = "SPV_KHR_untyped_pointers"
+				}
+			}*/
 		};
 
 		slang::TargetDesc targetDesc =
 		{
 			.format = SLANG_SPIRV,
+			.profile = globalSession->findProfile("spirv_1_6"),
 			.compilerOptionEntries = compilerOptions.data(),
 			.compilerOptionEntryCount = static_cast<u32>(compilerOptions.size())
 		};
@@ -89,7 +99,7 @@ void Environment::InitSlang()
 
 void Environment::Run()
 {
-	while (bench->IsRunning())
+	while (app->IsRunning())
 	{
 		Update();
 		Render();
@@ -100,32 +110,32 @@ void Environment::Render()
 {
 	AssertApp();
 
-	assert(!bench->frameResources.empty() && "No frame resources.");
-	assert(!bench->graphicsQueues.empty() && "No graphics queues.");
+	assert(!app->frameResources.empty() && "No frame resources.");
+	assert(!app->graphicsQueues.empty() && "No graphics queues.");
 
 
-	u32 frameIndex = bench->framesRendered % bench->frameResources.size();
-	u32 queueIndex = bench->framesRendered % bench->graphicsQueues.size();
+	u32 frameIndex = app->framesRendered % app->frameResources.size();
+	u32 queueIndex = app->framesRendered % app->graphicsQueues.size();
 
-	if (!bench->IsRunning())
+	if (!app->IsRunning())
 		return;
 
-	bench->DrawFrame(frameIndex, queueIndex);
+	app->DrawFrame(frameIndex, queueIndex);
 }
 
 void Environment::Update()
 {
 	AssertApp();
 
-	if (!bench->IsRunning())
+	if (!app->IsRunning())
 		return;
 
-	bench->Update(0.0);
+	app->Update(0.0);
 }
 
 void Environment::AssertApp()
 {
-	assert(bench != nullptr && "App pointer is null, if App is a scoped stack pointer, it must not go out of scope."
+	assert(app != nullptr && "App pointer is null, if App is a scoped stack pointer, it must not go out of scope."
 		"If not allocated on the stack, the pointer to the App must not be deleted."
 		"Environment takes on ownership of all pointers supplied to it");
 }

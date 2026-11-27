@@ -7,6 +7,7 @@
 #include <slang/slang.h>
 
 #include <chrono>
+#include <fstream>
 #include "MemoryUtil.hpp"
 
 using namespace GX;
@@ -17,7 +18,7 @@ using PSession = Slang::ComPtr<slang::ISession>;
 using PModule = Slang::ComPtr<slang::IModule>;
 using PBlob = Slang::ComPtr<slang::IBlob>;
 
-GX::PushDataApp::~PushDataApp()
+PushDataApp::~PushDataApp()
 {
 	allocator->destroyImage(image, imageAllocation);
 	allocator->destroyBuffer(resourceBuffer, resourceBufferAllocation);
@@ -36,11 +37,14 @@ void PushDataApp::PostInit()
 void PushDataApp::GetDeviceExtensions(Vector<String> &extensions)
 {
 	extensions.push_back(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME);
+	extensions.push_back(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
 	App::GetDeviceExtensions(extensions);
 }
 
 void PushDataApp::Render(u32 frameIndex, u32 imageIndex, u32 queueIndex, const FrameResource &frameResource)
 {
+	//std::this_thread::sleep_for(std::chrono::milliseconds(2));
+
 	auto now = std::chrono::high_resolution_clock::now();
 	std::chrono::duration<f32> time = now - startTime;
 
@@ -132,10 +136,22 @@ void PushDataApp::CreateShaderModules()
 		.setCodeSize(vertexCode->getBufferSize());
 	vertexShaderModule = device->createShaderModuleUnique(vertexShaderCreateInfo);
 
+	{
+		std::ofstream vertexFile(GX_PROJECT_DIRECTORY "vertex.spv", std::ios::binary);
+		vertexFile.write(reinterpret_cast<const char *>(vertexCode->getBufferPointer()), vertexCode->getBufferSize());
+		vertexFile.close();
+	}
+
 	vk::ShaderModuleCreateInfo fragmentShaderCreateInfo = vk::ShaderModuleCreateInfo()
 		.setPCode(reinterpret_cast<const u32 *>(fragmentCode->getBufferPointer()))
 		.setCodeSize(fragmentCode->getBufferSize());
 	fragmentShaderModule = device->createShaderModuleUnique(fragmentShaderCreateInfo);
+
+	{
+		std::ofstream fragmentFile(GX_PROJECT_DIRECTORY "fragment.spv", std::ios::binary);
+		fragmentFile.write(reinterpret_cast<const char *>(fragmentCode->getBufferPointer()), fragmentCode->getBufferSize());
+		fragmentFile.close();
+	}
 }
 
 void PushDataApp::CreatePipeline()
@@ -176,7 +192,13 @@ void PushDataApp::CreatePipeline()
 		.setCullMode(vk::CullModeFlagBits::eNone);
 
 	vk::PipelineDepthStencilStateCreateInfo		depthStencil = Default<vk::PipelineDepthStencilStateCreateInfo>();
-	vk::PipelineColorBlendStateCreateInfo		colorBlend = Default<vk::PipelineColorBlendStateCreateInfo>();
+
+	vk::PipelineColorBlendAttachmentState colorBlendAttachment = Default<vk::PipelineColorBlendAttachmentState>()
+		.setColorWriteMask(vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA)
+		.setBlendEnable(false);
+
+	vk::PipelineColorBlendStateCreateInfo		colorBlend = Default<vk::PipelineColorBlendStateCreateInfo>()
+		.setAttachments(colorBlendAttachment);
 
 	vk::DynamicState states[] = { vk::DynamicState::eViewport, vk::DynamicState::eScissor };
 	vk::PipelineDynamicStateCreateInfo			dynamicState = Default<vk::PipelineDynamicStateCreateInfo>()
@@ -190,7 +212,7 @@ void PushDataApp::CreatePipeline()
 		.setViewMask(0);
 
 	vk::PipelineCreateFlags2CreateInfo pipelineCreateFlags2 = vk::PipelineCreateFlags2CreateInfo()
-		//.setPNext(&pipelineRendering)
+		.setPNext(&pipelineRendering)
 		.setFlags(vk::PipelineCreateFlagBits2::eDescriptorHeapEXT);
 
 	vk::GraphicsPipelineCreateInfo pipelineCreateInfo = vk::GraphicsPipelineCreateInfo()
@@ -212,10 +234,10 @@ void PushDataApp::CreatePipeline()
 	pipeline = device->createGraphicsPipelineUnique(VK_NULL_HANDLE, pipelineCreateInfo).value;
 }
 
-#define RED 255,0,0,255
-#define GRN 0,255,0,255
-#define BLU 0,0,255,255
-#define GRY 128,128,128,255
+#define RED 255,255,0,0
+#define GRN 255,0,255,0
+#define BLU 255,0,0,255
+#define GRY 255,128,128
 
 void PushDataApp::CreateImage()
 {
@@ -265,31 +287,90 @@ void PushDataApp::CreateImage()
 	vk::CommandBufferBeginInfo beginInfo = vk::CommandBufferBeginInfo()
 		.setFlags(vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
 
+	{
+		vk::BufferCreateInfo bufferCreateInfo = vk::BufferCreateInfo()
+			.setSize(sizeof(imageData))
+			.setUsage(vk::BufferUsageFlagBits::eTransferSrc)
+			.setSharingMode(vk::SharingMode::eExclusive);
+		vma::AllocationCreateInfo allocCreateInfo = vma::AllocationCreateInfo()
+			.setUsage(vma::MemoryUsage::eCpuToGpu)
+			.setFlags(vma::AllocationCreateFlagBits::eMapped | vma::AllocationCreateFlagBits::eHostAccessSequentialWrite);
+		auto bufferAlloc = allocator->createBuffer(bufferCreateInfo, allocCreateInfo);
+		*stagingBufferAllocation = std::move(bufferAlloc.first);
+		*stagingBuffer = std::move(bufferAlloc.second);
+		std::memcpy(allocator->getAllocationInfo(*stagingBufferAllocation).pMappedData, imageData, sizeof(imageData));
+	}
+
 	transitionCommand->begin(beginInfo);
+	{
+		vk::ImageMemoryBarrier2 imageMemoryBarrier = vk::ImageMemoryBarrier2()
+			.setSrcStageMask(vk::PipelineStageFlagBits2::eNone)
+			.setDstStageMask(vk::PipelineStageFlagBits2::eTransfer)
+			.setSrcAccessMask(vk::AccessFlagBits2::eNone)
+			.setDstAccessMask(vk::AccessFlagBits2::eTransferWrite)
+			.setOldLayout(vk::ImageLayout::eUndefined)
+			.setNewLayout(vk::ImageLayout::eTransferDstOptimal)
+			.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setImage(image)
+			.setSubresourceRange(vk::ImageSubresourceRange()
+				.setAspectMask(vk::ImageAspectFlagBits::eColor)
+				.setBaseMipLevel(0)
+				.setLevelCount(1)
+				.setBaseArrayLayer(0)
+				.setLayerCount(1));
 
-	vk::ImageMemoryBarrier2 imageMemoryBarrier = vk::ImageMemoryBarrier2()
-		.setSrcStageMask(vk::PipelineStageFlagBits2::eTopOfPipe)
-		.setDstStageMask(vk::PipelineStageFlagBits2::eFragmentShader)
-		.setSrcAccessMask(vk::AccessFlagBits2::eNone)
-		.setDstAccessMask(vk::AccessFlagBits2::eShaderSampledRead)
-		.setOldLayout(vk::ImageLayout::eUndefined)
-		.setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-		.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-		.setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-		.setImage(image)
-		.setSubresourceRange(vk::ImageSubresourceRange()
+		vk::DependencyInfo dependencyInfo = vk::DependencyInfo()
+			.setPImageMemoryBarriers(&imageMemoryBarrier)
+			.setImageMemoryBarrierCount(1);
+
+		transitionCommand->pipelineBarrier2(dependencyInfo);
+	}
+
+	vk::BufferImageCopy2 bufferImageCopy2 = vk::BufferImageCopy2()
+		.setBufferOffset(0)
+		.setBufferRowLength(4)
+		.setBufferImageHeight(4)
+		.setImageSubresource(vk::ImageSubresourceLayers()
 			.setAspectMask(vk::ImageAspectFlagBits::eColor)
-			.setBaseMipLevel(0)
-			.setLevelCount(1)
+			.setMipLevel(0)
 			.setBaseArrayLayer(0)
-			.setLayerCount(1));
+			.setLayerCount(1))
+		.setImageOffset(vk::Offset3D(0, 0, 0))
+		.setImageExtent(vk::Extent3D(4, 4, 1));
 
-	vk::DependencyInfo dependencyInfo = vk::DependencyInfo()
-		.setPImageMemoryBarriers(&imageMemoryBarrier)
-		.setImageMemoryBarrierCount(1);
+	vk::CopyBufferToImageInfo2 copyBufferToImageInfo = vk::CopyBufferToImageInfo2()
+		.setSrcBuffer(*stagingBuffer)
+		.setDstImage(image)
+		.setDstImageLayout(vk::ImageLayout::eTransferDstOptimal)
+		.setRegionCount(1)
+		.setPRegions(&bufferImageCopy2);
 
-	transitionCommand->pipelineBarrier2(dependencyInfo);
+	transitionCommand->copyBufferToImage2(copyBufferToImageInfo);
+	{
+		vk::ImageMemoryBarrier2 imageMemoryBarrier = vk::ImageMemoryBarrier2()
+			.setSrcStageMask(vk::PipelineStageFlagBits2::eTransfer)
+			.setDstStageMask(vk::PipelineStageFlagBits2::eFragmentShader)
+			.setSrcAccessMask(vk::AccessFlagBits2::eTransferWrite)
+			.setDstAccessMask(vk::AccessFlagBits2::eShaderRead)
+			.setOldLayout(vk::ImageLayout::eTransferDstOptimal)
+			.setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+			.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setImage(image)
+			.setSubresourceRange(vk::ImageSubresourceRange()
+				.setAspectMask(vk::ImageAspectFlagBits::eColor)
+				.setBaseMipLevel(0)
+				.setLevelCount(1)
+				.setBaseArrayLayer(0)
+				.setLayerCount(1));
 
+		vk::DependencyInfo dependencyInfo = vk::DependencyInfo()
+			.setPImageMemoryBarriers(&imageMemoryBarrier)
+			.setImageMemoryBarrierCount(1);
+
+		transitionCommand->pipelineBarrier2(dependencyInfo);
+	}
 	transitionCommand->end();
 
 	vk::CommandBufferSubmitInfo cbsi = vk::CommandBufferSubmitInfo()
@@ -331,10 +412,10 @@ void PushDataApp::CreateResourceBuffer()
 		.setFormat(vk::Format::eR8G8B8A8Unorm)
 		.setViewType(vk::ImageViewType::e2D)
 		.setComponents(vk::ComponentMapping()
-			.setR(vk::ComponentSwizzle::eR)
-			.setG(vk::ComponentSwizzle::eG)
-			.setB(vk::ComponentSwizzle::eB)
-			.setA(vk::ComponentSwizzle::eA))
+			.setR(vk::ComponentSwizzle::eA)
+			.setG(vk::ComponentSwizzle::eB)
+			.setB(vk::ComponentSwizzle::eG)
+			.setA(vk::ComponentSwizzle::eR))
 		.setSubresourceRange(vk::ImageSubresourceRange()
 			.setAspectMask(vk::ImageAspectFlagBits::eColor)
 			.setBaseMipLevel(0)
@@ -363,7 +444,7 @@ void PushDataApp::CreateResourceBuffer()
 	delete[] b;
 }
 
-void GX::PushDataApp::CreateSampleBuffer()
+void PushDataApp::CreateSampleBuffer()
 {
 	sampleHeapSize = heapProperties.samplerDescriptorSize + heapProperties.minSamplerHeapReservedRange;
 

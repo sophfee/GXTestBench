@@ -16,7 +16,7 @@ namespace GX
 	class Environment
 	{
 	public:
-		Environment(App *bench);
+		Environment(App *app);
 		~Environment();
 
 		void Init();
@@ -36,6 +36,6 @@ namespace GX
 
 	private:
 		std::chrono::duration<f64> lastUpdate;
-		App *bench;
+		App *app;
 	};
 }
