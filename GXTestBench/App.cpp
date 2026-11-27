@@ -1,4 +1,4 @@
-#include "WorkBench.hpp"
+#include "App.hpp"
 
 #include <SDL2/SDL_vulkan.h>
 
@@ -8,7 +8,7 @@
 
 using namespace GX;
 
-WorkBench::~WorkBench()
+App::~App()
 {
 	SDL_HideWindow(window);
 	device->waitIdle();
@@ -32,7 +32,7 @@ WorkBench::~WorkBench()
 
 #pragma region Init
 
-void WorkBench::Init()
+void App::Init()
 {
 	InitWindow();
 	InitInstance();
@@ -46,7 +46,7 @@ void WorkBench::Init()
 #pragma endregion
 #pragma region Window
 
-void WorkBench::InitWindow()
+void App::InitWindow()
 {
 	if (SDL_Init(SDL_INIT_VIDEO) != 0)
 		throw std::runtime_error("Could not initialize SDL.");
@@ -57,7 +57,7 @@ void WorkBench::InitWindow()
 		width, height, SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN);
 }
 
-void WorkBench::GetWindowStartingSize(u32 &width, u32 &height)
+void App::GetWindowStartingSize(u32 &width, u32 &height)
 {
 	width = 1280;
 	height = 720;
@@ -66,8 +66,11 @@ void WorkBench::GetWindowStartingSize(u32 &width, u32 &height)
 #pragma endregion
 #pragma region Instance
 
-void WorkBench::InitInstance()
+void App::InitInstance()
 {
+
+	VULKAN_HPP_DEFAULT_DISPATCHER.init();
+
 	Vector<const char *> extensions;
 
 	u32 extensionCount = 0;
@@ -104,10 +107,13 @@ void WorkBench::InitInstance()
 		.setPApplicationInfo(&appInfo);
 
 	PreCreateInstance(createInfo);
+	
 	instance = vk::createInstanceUnique(createInfo);
+	VULKAN_HPP_DEFAULT_DISPATCHER.init(instance.get());
+
 	PostCreateInstance();
 }
-inline void WorkBench::GetApplicationInfo(vk::ApplicationInfo &mAppInfo)
+inline void App::GetApplicationInfo(vk::ApplicationInfo &mAppInfo)
 {
 	mAppInfo = vk::ApplicationInfo()
 		.setPApplicationName("GXTestBench")
@@ -117,18 +123,18 @@ inline void WorkBench::GetApplicationInfo(vk::ApplicationInfo &mAppInfo)
 		.setApiVersion(VK_API_VERSION_1_4);
 }
 
-inline void WorkBench::GetDeviceExtensions(Vector<String> &extensions)
+inline void App::GetDeviceExtensions(Vector<String> &extensions)
 {
 	extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 }
 
-inline void WorkBench::GetInstanceLayers(Vector<String> &layers)
+inline void App::GetInstanceLayers(Vector<String> &layers)
 {
 	layers.push_back("VK_LAYER_KHRONOS_synchronization2");
 	layers.push_back("VK_LAYER_KHRONOS_validation");
 }
 
-inline void GX::WorkBench::GetInstanceExtensions(Vector<String> &extensions)
+inline void App::GetInstanceExtensions(Vector<String> &extensions)
 {
 	extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
 	extensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
@@ -136,7 +142,7 @@ inline void GX::WorkBench::GetInstanceExtensions(Vector<String> &extensions)
 
 #pragma endregion
 #pragma region Surface
-void WorkBench::InitSurface()
+void App::InitSurface()
 {
 	VkSurfaceKHR sdlSurface;
 	SDL_Vulkan_CreateSurface(window, instance.get(), &sdlSurface);
@@ -145,7 +151,7 @@ void WorkBench::InitSurface()
 #pragma endregion
 #pragma region Physical Device
 
-f64 WorkBench::ScorePhysicalDevice(vk::PhysicalDevice const &candidatePhysicalDevice)
+f64 App::ScorePhysicalDevice(vk::PhysicalDevice const &candidatePhysicalDevice)
 {
 	vk::PhysicalDeviceProperties properties = candidatePhysicalDevice.getProperties();
 	f64 score = 0.0;
@@ -160,7 +166,7 @@ f64 WorkBench::ScorePhysicalDevice(vk::PhysicalDevice const &candidatePhysicalDe
 
 #pragma endregion
 #pragma region Device
-void WorkBench::InitDevice()
+void App::InitDevice()
 {
 	{
 		Vector<vk::PhysicalDevice> physicalDevices = instance->enumeratePhysicalDevices();
@@ -177,13 +183,37 @@ void WorkBench::InitDevice()
 		}
 	}
 
+	vk::PhysicalDeviceProperties2 properties2;
+	QueryPhysicalDeviceProperties(properties2);
+	physicalDevice.getProperties2(&properties2); // chaining requires this.
+
 	vk::PhysicalDeviceVulkan11Features features11 = vk::PhysicalDeviceVulkan11Features();
-	vk::PhysicalDeviceVulkan12Features features12 = vk::PhysicalDeviceVulkan12Features().setPNext(&features11);
-	vk::PhysicalDeviceVulkan13Features features13 = vk::PhysicalDeviceVulkan13Features().setPNext(&features12);
-	vk::PhysicalDeviceVulkan14Features features14 = vk::PhysicalDeviceVulkan14Features().setPNext(&features13);
+	vk::PhysicalDeviceVulkan12Features features12 = vk::PhysicalDeviceVulkan12Features()
+		.setPNext(&features11);
+	vk::PhysicalDeviceVulkan13Features features13 = vk::PhysicalDeviceVulkan13Features()
+		.setPNext(&features12);
+	vk::PhysicalDeviceVulkan14Features features14 = vk::PhysicalDeviceVulkan14Features()
+		.setPNext(&features13)
+		.setPushDescriptor(true);
 
 	vk::PhysicalDeviceFeatures2 features2 = vk::PhysicalDeviceFeatures2().setPNext(&features14);
 	physicalDevice.getFeatures2(&features2); // chaining requires this.
+
+	features12 = features12
+		.setDescriptorIndexing(true)
+		.setRuntimeDescriptorArray(true)
+		.setDescriptorBindingPartiallyBound(true)
+		.setDescriptorBindingVariableDescriptorCount(true)
+		.setDescriptorBindingSampledImageUpdateAfterBind(true)
+		.setDescriptorBindingStorageImageUpdateAfterBind(true)
+		.setDescriptorBindingStorageBufferUpdateAfterBind(true)
+		.setDescriptorBindingUniformBufferUpdateAfterBind(true);
+
+	vk::PhysicalDeviceDescriptorHeapFeaturesEXT descriptorHeapFeatures = vk::PhysicalDeviceDescriptorHeapFeaturesEXT()
+		.setPNext(nullptr)
+		.setDescriptorHeap(true);
+
+	features11 = features11.setPNext(&descriptorHeapFeatures);
 
 	Vector<const char *> extensions;
 	Vector<String> deviceExtensions;
@@ -247,7 +277,10 @@ void WorkBench::InitDevice()
 		.setPEnabledExtensionNames(extensions);
 
 	PreCreateDevice(createInfo);
+
 	device = physicalDevice.createDeviceUnique(createInfo);
+	VULKAN_HPP_DEFAULT_DISPATCHER.init(device.get());
+
 	PostCreateDevice();
 
 	for (const vk::DeviceQueueCreateInfo &queueCreateInfo : queueCreateInfos)
@@ -284,7 +317,7 @@ void WorkBench::InitDevice()
 }
 #pragma endregion
 #pragma region Allocator
-void WorkBench::InitAllocator()
+void App::InitAllocator()
 {
 	vma::VulkanFunctions vulkanFunctions = vma::VulkanFunctions()
 		.setVkGetInstanceProcAddr(vkGetInstanceProcAddr)
@@ -308,6 +341,7 @@ void WorkBench::InitAllocator()
 		.setVkCmdCopyBuffer(vkCmdCopyBuffer);
 
 	allocator = vma::createAllocatorUnique(vma::AllocatorCreateInfo()
+		.setFlags(vma::AllocatorCreateFlagBits::eBufferDeviceAddress)
 		.setInstance(*instance)
 		.setPhysicalDevice(physicalDevice)
 		.setDevice(*device)
@@ -315,7 +349,7 @@ void WorkBench::InitAllocator()
 }
 #pragma endregion
 #pragma region Swapchain
-void WorkBench::InitSwapchain()
+void App::InitSwapchain()
 {
 	// Clear any existing swapchain image views before creating a new swapchain.
 	ReleaseFrameResources();
@@ -360,7 +394,7 @@ void WorkBench::InitSwapchain()
 	oldSwapchain.reset();
 }
 
-vk::SurfaceFormat2KHR const &WorkBench::PickSwapChainFormat(Vector<vk::SurfaceFormat2KHR> const &candidates)
+vk::SurfaceFormat2KHR const &App::PickSwapChainFormat(Vector<vk::SurfaceFormat2KHR> const &candidates)
 {
 	constexpr vk::Format preferredFormats[] = {
 		vk::Format::eR8G8B8A8Srgb,
@@ -394,7 +428,47 @@ vk::SurfaceFormat2KHR const &WorkBench::PickSwapChainFormat(Vector<vk::SurfaceFo
 	return candidates[0];
 }
 
-void GX::WorkBench::CreateFrameResources()
+/*
+vk::Pipeline App::CreatePipeline(
+	vk::PipelineLayout layout,
+	std::optional<vk::PipelineCreateFlags> flags,
+	std::optional<vk::PipelineCreateFlags2> flags2,
+	std::optional<Vector<vk::PipelineShaderStageCreateInfo>> const &shaderStages,
+	std::optional<vk::PipelineVertexInputStateCreateInfo> const &vertexInput,
+	std::optional<vk::PipelineViewportStateCreateInfo> const &viewportState,
+	std::optional<vk::PipelineInputAssemblyStateCreateInfo> const &inputAssembly,
+	std::optional<vk::PipelineTessellationStateCreateInfo> const &tessellation,
+	std::optional<vk::PipelineMultisampleStateCreateInfo> const &multisample,
+	std::optional<vk::PipelineRasterizationStateCreateInfo> const &rasterization,
+	std::optional<vk::PipelineDepthStencilStateCreateInfo> const &depthStencil,
+	std::optional<vk::PipelineColorBlendStateCreateInfo> const &colorBlend,
+	std::optional<vk::PipelineDynamicStateCreateInfo> const &dynamicState
+)
+{
+	vk::PipelineCreateFlags2CreateInfo pipelineFlags2 = vk::PipelineCreateFlags2CreateInfo();
+	if (flags2.get() != nullptr)
+		pipelineFlags2.setFlags(*flags2);
+
+	vk::GraphicsPipelineCreateInfo pipelineInfo = vk::GraphicsPipelineCreateInfo()
+		.setPNext(flags2)
+		.setFlags(flags.get() != nullptr ? *flags.get() : static_cast<vk::PipelineCreateFlagBits>(0))
+		.setStages(*shaderStages)
+		.setPVertexInputState(&(vertexInput.value_or(Default<vk::PipelineVertexInputStateCreateInfo>())))
+		.setPInputAssemblyState(&*inputAssembly)
+		.setPTessellationState(&*tessellation)
+		.setPViewportState(&*viewportState)
+		.setPRasterizationState(&*rasterization)
+		.setPMultisampleState(&*multisample)
+		.setPDepthStencilState(&*depthStencil)
+		.setPColorBlendState(&*colorBlend)
+		.setPDynamicState(&*dynamicState)
+		.setLayout(layout);
+
+	return device->createGraphicsPipeline(VK_NULL_HANDLE, pipelineInfo).value;
+}
+*/
+
+void App::CreateFrameResources()
 {
 	for (const vk::Image &image : swapchainImages)
 	{
@@ -437,7 +511,7 @@ void GX::WorkBench::CreateFrameResources()
 		frameResources.push_back(std::move(frameResource));
 	}
 }
-void GX::WorkBench::ReleaseFrameResources()
+void App::ReleaseFrameResources()
 {
 	swapchainImageViews.clear();
 
@@ -458,7 +532,7 @@ void GX::WorkBench::ReleaseFrameResources()
 }
 #pragma endregion
 
-inline void WorkBench::Event(SDL_Event const &event)
+inline void App::Event(SDL_Event const &event)
 {
 	switch (event.type)
 	{
@@ -469,7 +543,7 @@ inline void WorkBench::Event(SDL_Event const &event)
 	}
 }
 
-inline void GX::WorkBench::Update(f64 deltaTime)
+inline void App::Update(f64 deltaTime)
 {
 	SDL_Event e;
 	while (SDL_PollEvent(&e))
@@ -478,7 +552,7 @@ inline void GX::WorkBench::Update(f64 deltaTime)
 	}
 }
 
-bool WorkBench::DrawFrame(u32 frameIndex, u32 queueIndex)
+bool App::DrawFrame(u32 frameIndex, u32 queueIndex)
 {
 	const FrameResource &frameResource = frameResources[frameIndex % frameResources.size()];
 
@@ -559,7 +633,8 @@ bool WorkBench::DrawFrame(u32 frameIndex, u32 queueIndex)
 		.setLayerCount(1)
 		.setColorAttachments({ colorAttachmentInfo })
 		.setPDepthAttachment(useDepthAttachment ? &depthAttachmentInfo : nullptr)
-		.setPStencilAttachment(useStencilAttachment ? &stencilAttachmentInfo : nullptr);
+		.setPStencilAttachment(useStencilAttachment ? &stencilAttachmentInfo : nullptr)
+		.setViewMask(0);
 
 	commandBuffer->beginRendering(renderingInfo);
 

@@ -1,17 +1,17 @@
 #include "Environment.hpp"
-#include "WorkBench.hpp"
+#include "App.hpp"
 
 #include <cassert>
 #include "Assert.hpp"
 
 using namespace GX;
 
-Environment::Environment(WorkBench *bench) : lastUpdate(std::chrono::duration<f64>(0.0)), bench(bench)
+Environment::Environment(App *bench) : lastUpdate(std::chrono::duration<f64>(0.0)), bench(bench)
 {
 	bench->env = this;
 
-	assert(bench != nullptr && "WorkBench pointer is null, if WorkBench is a scoped stack pointer, it must not go out of scope."
-		"If not allocated on the stack, the pointer to the WorkBench must not be deleted."
+	assert(bench != nullptr && "App pointer is null, if App is a scoped stack pointer, it must not go out of scope."
+		"If not allocated on the stack, the pointer to the App must not be deleted."
 		"Environment takes on ownership of all pointers supplied to it");
 	
 	this->bench = bench;
@@ -22,6 +22,8 @@ Environment::Environment(WorkBench *bench) : lastUpdate(std::chrono::duration<f6
 Environment::~Environment()
 {
 	delete bench;
+	session->release();
+	globalSession->release();
 }
 
 void Environment::Init()
@@ -29,13 +31,13 @@ void Environment::Init()
 	// Can be initialized without a bench.
 	InitSlang();
 
-	AssertWorkBench();
+	AssertApp();
 	bench->Init();
 }
 
 void Environment::InitSlang()
 {
-	AssertWorkBench();
+	AssertApp();
 	SlangResult res = 0;
 
 	res = slang::createGlobalSession(globalSession.writeRef());
@@ -43,7 +45,16 @@ void Environment::InitSlang()
 
 	{
 		Vector<slang::CompilerOptionEntry> compilerOptions
-		{{ slang::CompilerOptionName::DebugInformation, slang::CompilerOptionValue{ .intValue0 = 1 } }};
+		{
+			{
+				slang::CompilerOptionName::DebugInformation,
+				slang::CompilerOptionValue{.intValue0 = 1 }
+			},
+			{
+				slang::CompilerOptionName::Capability,
+				slang::CompilerOptionValue{.stringValue0 = "spvDescriptorHeapEXT"}
+			}
+		};
 
 		slang::TargetDesc targetDesc =
 		{
@@ -87,7 +98,7 @@ void Environment::Run()
 
 void Environment::Render()
 {
-	AssertWorkBench();
+	AssertApp();
 
 	assert(!bench->frameResources.empty() && "No frame resources.");
 	assert(!bench->graphicsQueues.empty() && "No graphics queues.");
@@ -104,7 +115,7 @@ void Environment::Render()
 
 void Environment::Update()
 {
-	AssertWorkBench();
+	AssertApp();
 
 	if (!bench->IsRunning())
 		return;
@@ -112,9 +123,9 @@ void Environment::Update()
 	bench->Update(0.0);
 }
 
-void Environment::AssertWorkBench()
+void Environment::AssertApp()
 {
-	assert(bench != nullptr && "WorkBench pointer is null, if WorkBench is a scoped stack pointer, it must not go out of scope."
-		"If not allocated on the stack, the pointer to the WorkBench must not be deleted."
+	assert(bench != nullptr && "App pointer is null, if App is a scoped stack pointer, it must not go out of scope."
+		"If not allocated on the stack, the pointer to the App must not be deleted."
 		"Environment takes on ownership of all pointers supplied to it");
 }

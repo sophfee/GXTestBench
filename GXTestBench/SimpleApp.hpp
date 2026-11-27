@@ -1,11 +1,10 @@
 #pragma once
 
-#include "WorkBench.hpp"
+#include "App.hpp"
 
 namespace GX
 {
-
-	class SimpleBench : public WorkBench
+	class SimpleApp : public App
 	{
 	public:
 		void PostInit() override;

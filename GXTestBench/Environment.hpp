@@ -11,12 +11,12 @@
 
 namespace GX
 {
-	class WorkBench;
+	class App;
 
 	class Environment
 	{
 	public:
-		Environment(WorkBench *bench);
+		Environment(App *bench);
 		~Environment();
 
 		void Init();
@@ -32,10 +32,10 @@ namespace GX
 		Slang::ComPtr<slang::ISession> session;
 
 	protected:
-		void AssertWorkBench();
+		void AssertApp();
 
 	private:
 		std::chrono::duration<f64> lastUpdate;
-		WorkBench *bench;
+		App *bench;
 	};
 }

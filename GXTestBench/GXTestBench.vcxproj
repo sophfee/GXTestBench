@@ -159,16 +159,19 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Environment.cpp" />
-    <ClCompile Include="SimpleBench.cpp" />
-    <ClCompile Include="WorkBench.cpp" />
+    <ClCompile Include="PushDataApp.cpp" />
+    <ClCompile Include="SimpleApp.cpp" />
+    <ClCompile Include="App.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Assert.hpp" />
     <ClInclude Include="Default.hpp" />
     <ClInclude Include="Environment.hpp" />
-    <ClInclude Include="SimpleBench.hpp" />
-    <ClInclude Include="WorkBench.hpp" />
+    <ClInclude Include="MemoryUtil.hpp" />
+    <ClInclude Include="PushDataApp.hpp" />
+    <ClInclude Include="SimpleApp.hpp" />
+    <ClInclude Include="App.hpp" />
     <ClInclude Include="Types.hpp" />
   </ItemGroup>
   <ItemGroup>

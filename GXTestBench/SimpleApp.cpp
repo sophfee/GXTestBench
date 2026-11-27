@@ -1,4 +1,4 @@
-#include "SimpleBench.hpp"
+#include "SimpleApp.hpp"
 
 #include "Default.hpp"
 #include "Environment.hpp"
@@ -21,14 +21,14 @@ static void PrintDiagnostics(PBlob diagnostics)
 	}
 }
 
-void SimpleBench::PostInit()
+void SimpleApp::PostInit()
 {
 	CreateShaderModules();
 	CreatePipelineLayout();
 	CreatePipeline();
 }
 
-void GX::SimpleBench::Render(u32 frameIndex, u32 imageIndex, u32 queueIndex, const FrameResource &frameResource)
+void GX::SimpleApp::Render(u32 frameIndex, u32 imageIndex, u32 queueIndex, const FrameResource &frameResource)
 {
 	const vk::UniqueCommandBuffer &commandBuffer = frameResource.commandBuffer;
 	commandBuffer->bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
@@ -47,7 +47,7 @@ void GX::SimpleBench::Render(u32 frameIndex, u32 imageIndex, u32 queueIndex, con
 	commandBuffer->draw(3, 1, 0, 0);
 }
 
-void GX::SimpleBench::CreateShaderModules()
+void GX::SimpleApp::CreateShaderModules()
 {
 	PSession session = env->session;
 
@@ -55,7 +55,7 @@ void GX::SimpleBench::CreateShaderModules()
 	PBlob diagnostics;
 
 	PModule module;
-	*module.writeRef() = session->loadModule("Shaders/SimpleBench/Main.slang", diagnostics.writeRef());
+	*module.writeRef() = session->loadModule("Shaders/SimpleApp/Main.slang", diagnostics.writeRef());
 	PrintDiagnostics(diagnostics);
 
 	PEntryPoint vertexEntryPoint;
@@ -90,7 +90,7 @@ void GX::SimpleBench::CreateShaderModules()
 	fragmentShaderModule = device->createShaderModuleUnique(fragmentShaderCreateInfo);
 }
 
-void SimpleBench::CreatePipelineLayout()
+void SimpleApp::CreatePipelineLayout()
 {
 	vk::PushConstantRange pushConstantRange = vk::PushConstantRange()
 		.setStageFlags(vk::ShaderStageFlagBits::eVertex)
@@ -104,7 +104,7 @@ void SimpleBench::CreatePipelineLayout()
 	pipelineLayout = device->createPipelineLayoutUnique(createInfo);
 }
 
-void SimpleBench::CreatePipeline()
+void SimpleApp::CreatePipeline()
 {
 	vk::DynamicState dynamicStates[] = {
 		vk::DynamicState::eViewport,
@@ -138,6 +138,7 @@ void SimpleBench::CreatePipeline()
 		.setDepthClampEnable(false)
 		.setPolygonMode(vk::PolygonMode::eFill)
 		.setCullMode(vk::CullModeFlagBits::eNone);
+
 	vk::PipelineDepthStencilStateCreateInfo		depthStencil	=	Default<vk::PipelineDepthStencilStateCreateInfo>();
 	vk::PipelineColorBlendStateCreateInfo		colorBlend		=	Default<vk::PipelineColorBlendStateCreateInfo>();
 	vk::PipelineDynamicStateCreateInfo			dynamicState	=	Default<vk::PipelineDynamicStateCreateInfo>();

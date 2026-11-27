@@ -9,6 +9,7 @@
 
 #include <iostream>
 #include <chrono>
+#include <optional>
 
 namespace GX
 {
@@ -28,12 +29,12 @@ namespace GX
 
 	class Environment;
 
-	class WorkBench
+	class App
 	{
 	public:
 		Environment *env = nullptr;
 
-		virtual ~WorkBench();
+		virtual ~App();
 
 		virtual void Init();
 		virtual void InitAllocator();
@@ -58,6 +59,7 @@ namespace GX
 		virtual void InitSurface();
 
 		// Physical Device Hooks/Funcs
+		virtual void QueryPhysicalDeviceProperties(vk::PhysicalDeviceProperties2 &properties) {}
 		virtual f64 ScorePhysicalDevice(vk::PhysicalDevice const &candidatePhysicalDevice);
 
 		// Device Hooks/Funcs
@@ -73,6 +75,22 @@ namespace GX
 		virtual vk::SurfaceFormat2KHR const& PickSwapChainFormat(Vector<vk::SurfaceFormat2KHR> const& candidates);
 		virtual void PreCreateSwapchain(vk::SwapchainCreateInfoKHR &ci) {}
 		virtual void PostCreateSwapchain() {}
+
+		//	virtual vk::Pipeline CreatePipeline(
+		//		vk::PipelineLayout layout,
+		//		std::optional<vk::PipelineCreateFlags> flags,
+		//		std::optional<vk::PipelineCreateFlags2> flags2,
+		//		std::optional<Vector<vk::PipelineShaderStageCreateInfo>> const &shaderStages,
+		//		std::optional<vk::PipelineVertexInputStateCreateInfo> const &vertexInput,
+		//		std::optional<vk::PipelineViewportStateCreateInfo> const &viewportState,
+		//		std::optional<vk::PipelineInputAssemblyStateCreateInfo> const &inputAssembly,
+		//		std::optional<vk::PipelineTessellationStateCreateInfo> const &tessellation,
+		//		std::optional<vk::PipelineMultisampleStateCreateInfo> const &multisample,
+		//		std::optional<vk::PipelineRasterizationStateCreateInfo> const &rasterization,
+		//		std::optional<vk::PipelineDepthStencilStateCreateInfo> const &depthStencil,
+		//		std::optional<vk::PipelineColorBlendStateCreateInfo> const &colorBlend,
+		//		std::optional<vk::PipelineDynamicStateCreateInfo> const &dynamicState
+		//	);
 
 		void CreateFrameResources();
 		void ReleaseFrameResources();

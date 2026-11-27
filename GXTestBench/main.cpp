@@ -33,6 +33,7 @@ Create and destroy a Vulkan surface on an SDL window.
 
 // Tell SDL not to mess with main()
 #define SDL_MAIN_HANDLED
+
 #define VMA_IMPLEMENTATION
 
 #include <vma/vk_mem_alloc.h>
@@ -46,8 +47,9 @@ Create and destroy a Vulkan surface on an SDL window.
 #include <iostream>
 #include <vector>
 
-#include "WorkBench.hpp"
-#include "SimpleBench.hpp"
+#include "App.hpp"
+#include "SimpleApp.hpp"
+#include "PushDataApp.hpp"
 #include "Environment.hpp"
 
 #ifdef _DEBUG
@@ -56,10 +58,15 @@ Create and destroy a Vulkan surface on an SDL window.
 #pragma comment(lib, "slang.lib")
 #endif
 
+// Header based implementations of various things need a single source file to define the implementation
+VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
+
 int main()
 {
+	SDL_Vulkan_LoadLibrary(nullptr);
 	using namespace GX;
-	Environment *env = new Environment(new SimpleBench());
+	Environment *env = new Environment(new PushDataApp());
 	env->Run();
 	delete env;
+	SDL_Vulkan_UnloadLibrary();
 }
